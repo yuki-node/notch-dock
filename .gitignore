@@ -1,0 +1,4 @@
+/build/
+/dist/*
+!/dist/NotchDock-1.6.dmg
+.DS_Store
