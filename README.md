@@ -1,6 +1,14 @@
 # NotchDock
 
-NotchDock 是一个 macOS 菜单栏应用。点击刘海右侧的抽屉图标，可以查看被遮挡的菜单栏项目。左键点按项目会触发其默认操作，右键或 Control 点按会尝试打开该应用自己的菜单。顶栏空间被占满时，NotchDock 会尝试为入口重新申请原生菜单栏位置。
+NotchDock 让你从 Mac 的刘海右侧打开被遮挡的菜单栏图标。顶栏被占满时，它会尝试为入口重新申请原生菜单栏位置。
+
+**1. 点击顶栏的抽屉图标**（下图最左侧）。
+
+<img src="docs/images/menu-bar.png" width="271" alt="macOS 顶栏局部，最左侧的白色抽屉轮廓是 NotchDock 入口">
+
+**2. 在展开的面板中点选应用。** 默认显示「被遮挡」的项目，切到「全部」可查看其他图标。左键执行默认操作，右键或 Control 点按可打开应用提供的菜单。
+
+<img src="docs/images/drawer.png" width="416" alt="NotchDock 展开面板，当前选中「被遮挡」，下方列出可点按的菜单栏项目">
 
 ## 安装
 
