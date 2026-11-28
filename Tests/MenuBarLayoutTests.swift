@@ -1,6 +1,12 @@
 import CoreGraphics
 
 private extension MenuBarLayout {
+    // Geometry fixtures represent visible system items unless a test supplies explicit owners.
+    func entrancePlacement(occupied: [CGRect], native: [CGRect]) -> EntrancePlacement {
+        entrancePlacement(slots: occupied.map { MenuBarSlot(frame: $0, owner: .system) }
+            + native.map { MenuBarSlot(frame: $0, owner: .native) })
+    }
+
     func spareEntrance(occupied: [CGRect], native: [CGRect]) -> CGRect? {
         if case let .overlay(frame) = entrancePlacement(occupied: occupied, native: native) { return frame }
         return nil
@@ -49,7 +55,7 @@ struct MenuBarLayoutTests {
         // then leave its newly visible window alone on every subsequent scan.
         for _ in 0..<8 {
             precondition(measured.entrancePlacement(occupied: [full], native: []) == .reserveNativeSlot)
-            precondition(measured.entrancePlacement(occupied: [full, nextIcon], native: [nextIcon]) == .noOverlay)
+            precondition(measured.entrancePlacement(occupied: [full, nextIcon], native: [nextIcon]) == .nativeVisible)
             precondition(measured.entrancePlacement(occupied: [], native: []) == .noOverlay)
         }
         let first = CGRect(x: 846, y: 0, width: 32, height: 37)
@@ -62,6 +68,18 @@ struct MenuBarLayoutTests {
         // A narrow but usable first gap keeps the entrance in the bar.
         let tight = CGRect(x: 875, y: 0, width: 637, height: 37)
         precondition(builtIn.spareEntrance(occupied: [tight], native: [])?.maxX == tight.minX)
+
+        // A status-level third-party panel can stay on screen throughout fullscreen playback.
+        let persistent = MenuBarSlot(frame: nextIcon, owner: .other)
+        let clock = MenuBarSlot(frame: item(1460), owner: .system)
+        let otherScreenClock = MenuBarSlot(frame: item(-90, y: -128), owner: .system)
+        let hidden = [persistent, otherScreenClock]
+        precondition(builtIn.entrancePlacement(slots: hidden) == .noOverlay)
+        guard case .overlay = builtIn.entrancePlacement(slots: hidden + [clock]) else {
+            preconditionFailure("Revealing the menu bar should restore the entrance")
+        }
+        precondition(builtIn.entrancePlacement(slots: hidden) == .noOverlay)
+        precondition(builtIn.entrancePlacement(slots: [MenuBarSlot(frame: full, owner: .other)]) == .noOverlay)
 
         let count = checkDisplayConfigurations()
         print("Menu-bar geometry passed, including \(count) simulated display configurations")

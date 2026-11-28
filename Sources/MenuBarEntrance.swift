@@ -29,7 +29,14 @@ enum DrawerGlyph {
     }()
 }
 
+struct MenuBarSlot {
+    enum Owner { case native, system, other }
+    let frame: CGRect
+    let owner: Owner
+}
+
 enum EntrancePlacement: Equatable {
+    case nativeVisible
     case noOverlay
     case overlay(CGRect)
     case reserveNativeSlot
@@ -37,9 +44,16 @@ enum EntrancePlacement: Equatable {
 
 extension MenuBarLayout {
     // Returns an AppKit-independent, top-left-origin button frame.
-    func entrancePlacement(occupied: [CGRect], native: [CGRect]) -> EntrancePlacement {
-        guard let notch, !occupied.isEmpty else { return .noOverlay }
-        if native.contains(where: { !isObscured($0, onScreen: true, menuEnd: nil) }) { return .noOverlay }
+    func entrancePlacement(slots: [MenuBarSlot]) -> EntrancePlacement {
+        let local = slots.filter { isInMenuBand($0.frame) && display.intersects($0.frame) }
+        guard let notch, !local.isEmpty else { return .noOverlay }
+        if local.contains(where: { $0.owner == .native && !isObscured($0.frame, onScreen: true, menuEnd: nil) }) {
+            return .nativeVisible
+        }
+        // Other apps can keep status-level panels above fullscreen video even after the
+        // menu bar retracts. Wait for a system status item on this display before drawing.
+        guard local.contains(where: { $0.owner == .system }) else { return .noOverlay }
+        let occupied = local.map(\.frame)
         let width: CGFloat = 24
         let height: CGFloat = 22
         // A point-based inset keeps the visual gap consistent across backing scales.
@@ -105,8 +119,8 @@ final class MenuBarEntrance {
         update()
         NotificationCenter.default.addObserver(self, selector: #selector(screenConfigurationChanged(_:)),
                                                name: NSApplication.didChangeScreenParametersNotification, object: nil)
-        let timer = Timer(timeInterval: 1, target: self, selector: #selector(update), userInfo: nil, repeats: true)
-        timer.tolerance = 0.2
+        let timer = Timer(timeInterval: 0.25, target: self, selector: #selector(update), userInfo: nil, repeats: true)
+        timer.tolerance = 0.05
         RunLoop.main.add(timer, forMode: .common)
         self.timer = timer
     }
@@ -131,22 +145,26 @@ final class MenuBarEntrance {
         let rows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
         let level = Int(CGWindowLevelForKey(.statusWindow))
         let pid = ProcessInfo.processInfo.processIdentifier
-        let slots: [(pid_t, CGRect)] = rows.compactMap { row in
+        let systemOwners = Set(["com.apple.controlcenter", "com.apple.systemuiserver"].flatMap {
+            NSRunningApplication.runningApplications(withBundleIdentifier: $0).map(\.processIdentifier)
+        })
+        let slots: [MenuBarSlot] = rows.compactMap { row in
             guard row[kCGWindowLayer as String] as? Int == level,
+                  (row[kCGWindowAlpha as String] as? Double ?? 1) > 0,
                   let owner = row[kCGWindowOwnerPID as String] as? Int32,
                   let rect = row[kCGWindowBounds as String] as? NSDictionary,
                   let frame = CGRect(dictionaryRepresentation: rect) else { return nil }
-            return (owner, frame)
+            let kind: MenuBarSlot.Owner = owner == pid ? .native : (systemOwners.contains(owner) ? .system : .other)
+            return MenuBarSlot(frame: frame, owner: kind)
         }
         var showing = Set<CGDirectDisplayID>()
         for screen in screens {
             let layout = MenuBarLayout(screen: screen)
-            let local = slots.filter { layout.isInMenuBand($0.1) && layout.display.intersects($0.1) }
-            let ownFrames = local.filter { $0.0 == pid }.map { $0.1 }
-            let placement = layout.entrancePlacement(occupied: local.map { $0.1 }, native: ownFrames)
-            switch placement {
+            switch layout.entrancePlacement(slots: slots) {
+            case .nativeVisible:
+                recoveryPosition = nil
+                continue
             case .noOverlay:
-                if !ownFrames.isEmpty { recoveryPosition = nil }
                 continue
             case .reserveNativeSlot:
                 reserveNativeSlot(in: layout)

@@ -3,7 +3,7 @@ import SwiftUI
 import ServiceManagement
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindowDelegate {
     private var status: NSStatusItem!
     private var entrance: MenuBarEntrance!
     private let popover = NSPopover()
@@ -12,6 +12,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private var frontPID: pid_t?
     private var trustTimer: Timer?
     private var fallback: NSPanel?
+    private var outsideMouseMonitor: Any?
+    private var localEventMonitor: Any?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         status = NSStatusBar.system.statusItem(withLength: 18)
@@ -75,13 +77,55 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             panel.title = "NotchDock"
             panel.styleMask = [.titled, .closable]
             panel.isReleasedWhenClosed = false
+            panel.delegate = self
             panel.level = .floating
             panel.center()
             fallback = panel
             NSApp.activate(ignoringOtherApps: true)
             panel.makeKeyAndOrderFront(nil)
         }
-        watchTrust()
+        if popover.isShown || fallback?.isVisible == true {
+            watchForOutsideClicks(anchor: button)
+            watchTrust()
+        }
+    }
+
+    private func watchForOutsideClicks(anchor: NSView) {
+        removeClickMonitors()
+        let clicks: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown, .otherMouseDown]
+        // Global monitors observe clicks delivered to other apps. Local monitors
+        // see our own windows. Neither should consume the user's outside click.
+        outsideMouseMonitor = NSEvent.addGlobalMonitorForEvents(matching: clicks) { [weak self, weak anchor] event in
+            if self?.isAnchorClick(event, anchor: anchor) != true { self?.dismiss() }
+        }
+        localEventMonitor = NSEvent.addLocalMonitorForEvents(matching: [clicks, .keyDown]) { [weak self, weak anchor] event in
+            guard let self else { return event }
+            if event.type == .keyDown {
+                if event.keyCode == 53 {
+                    self.dismiss()
+                    return nil
+                }
+                return event
+            }
+            let drawerWindow = self.popover.isShown ? self.popover.contentViewController?.view.window : self.fallback
+            if let window = event.window, window === drawerWindow { return event }
+            // The entrance toggles on mouse-up. Closing it on mouse-down would reopen it.
+            if !self.isAnchorClick(event, anchor: anchor) { self.dismiss() }
+            return event
+        }
+    }
+
+    private func isAnchorClick(_ event: NSEvent, anchor: NSView?) -> Bool {
+        guard let anchor, let window = anchor.window, window.isVisible else { return false }
+        let location = event.window?.convertPoint(toScreen: event.locationInWindow) ?? event.locationInWindow
+        return window.convertToScreen(anchor.convert(anchor.bounds, to: nil)).contains(location)
+    }
+
+    private func removeClickMonitors() {
+        if let outsideMouseMonitor { NSEvent.removeMonitor(outsideMouseMonitor) }
+        if let localEventMonitor { NSEvent.removeMonitor(localEventMonitor) }
+        outsideMouseMonitor = nil
+        localEventMonitor = nil
     }
 
     private func watchTrust() {
@@ -122,13 +166,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private func dismiss() {
         popover.performClose(nil)
         fallback?.close()
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        guard let window = notification.object as? NSWindow, window === fallback else { return }
         fallback = nil
-        trustTimer?.invalidate()
-        state.invalidate()
+        endPresentation()
     }
 
     func popoverDidClose(_ notification: Notification) {
+        endPresentation()
+    }
+
+    private func endPresentation() {
+        removeClickMonitors()
         trustTimer?.invalidate()
+        trustTimer = nil
         state.invalidate()
     }
 

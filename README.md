@@ -1,6 +1,6 @@
 # NotchDock
 
-NotchDock 让你从 Mac 的刘海右侧打开被遮挡的菜单栏图标。顶栏被占满时，它会尝试为入口重新申请原生菜单栏位置。
+NotchDock 让你从 Mac 的刘海右侧打开被遮挡的菜单栏图标。全屏时，入口随菜单栏收起。把鼠标移到屏幕顶部，菜单栏和入口会一起出现。顶栏被占满时，它会尝试为入口重新申请原生菜单栏位置。
 
 **1. 点击顶栏的抽屉图标**（下图最左侧）。
 
@@ -12,7 +12,7 @@ NotchDock 让你从 Mac 的刘海右侧打开被遮挡的菜单栏图标。顶�
 
 ## 安装
 
-[下载 NotchDock 1.6 DMG](https://github.com/yuki-node/notch-dock/raw/refs/heads/main/dist/NotchDock-1.6.dmg)。支持 macOS 14 及以上版本，安装包包含 Apple 芯片和 Intel 两种架构。
+[下载 NotchDock 1.7 DMG](https://github.com/yuki-node/notch-dock/raw/refs/tags/v1.7/dist/NotchDock-1.7.dmg)。支持 macOS 14 及以上版本，安装包包含 Apple 芯片和 Intel 两种架构。
 
 1. 打开 DMG，将左侧的 NotchDock 拖入右侧的 Applications，然后从「应用程序」启动。
 2. 点击顶栏的抽屉图标，按提示到「系统设置 → 隐私与安全性 → 辅助功能」开启 NotchDock。
