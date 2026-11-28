@@ -31,3 +31,7 @@ NotchDock 让你从 Mac 的刘海右侧打开被遮挡的菜单栏图标。顶�
 ```
 
 脚本使用 Swift、AppKit 和 SwiftUI 构建通用应用，并在 `dist/` 下生成对应版本的 DMG。Finder 用于保存安装窗口的图标位置。
+
+## 支持项目
+
+[![Buy me a coffee，点击查看微信收款码](docs/images/buy-me-a-coffee.svg)](docs/images/wechat-pay.png)
